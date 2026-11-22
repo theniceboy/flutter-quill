@@ -105,7 +105,9 @@ void _showSuggestionPopup(
   SpellError error,
   QuillSpellCheckController controller,
 ) {
-  final overlay = Overlay.of(context);
+  if (!context.mounted) return;
+  final overlay = Overlay.maybeOf(context);
+  if (overlay == null) return;
   late OverlayEntry entry;
 
   entry = OverlayEntry(

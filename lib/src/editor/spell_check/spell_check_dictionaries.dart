@@ -64,6 +64,11 @@ class SpellCheckDictionaries {
     }
   }
 
+  /// When set, no dictionary asset is requested until this future completes.
+  /// Controllers started earlier keep listening to [onLoaded] and re-check
+  /// once the dictionaries arrive.
+  Future<void>? startAfter;
+
   bool _loadAllStarted = false;
 
   /// Loads every supported language one after another, so at most one
@@ -83,6 +88,7 @@ class SpellCheckDictionaries {
     _loading.add(language);
 
     try {
+      await startAfter?.onError((_, __) {});
       await Future.delayed(Duration.zero);
       final data = await rootBundle.load('$_assetPrefix/$language.dic');
       final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);

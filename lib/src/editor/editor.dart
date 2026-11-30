@@ -288,6 +288,28 @@ class QuillEditorState extends State<QuillEditor>
         editorKey.currentState?.hideToolbar();
       }
     });
+
+    config.spellCheckController?.addListener(_onSpellErrorsChanged);
+  }
+
+  void _onSpellErrorsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(QuillEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldSpell = oldWidget.config.spellCheckController;
+    final newSpell = config.spellCheckController;
+    if (oldSpell == newSpell) return;
+    oldSpell?.removeListener(_onSpellErrorsChanged);
+    newSpell?.addListener(_onSpellErrorsChanged);
+  }
+
+  @override
+  void dispose() {
+    config.spellCheckController?.removeListener(_onSpellErrorsChanged);
+    super.dispose();
   }
 
   @override

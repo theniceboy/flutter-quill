@@ -10,6 +10,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    spellCheckDictionaries.debugReset();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler(
       'flutter/assets',
       (message) async {
@@ -31,12 +32,18 @@ void main() {
     spellCheckDictionaries.startAfter = gate.future;
     final controller = QuillController.basic();
     controller.replaceText(0, 0, 'hello wrold', null);
-    final spell = (await tester.runAsync(
-      () async => QuillSpellCheckController(
+    late QuillSpellCheckController spell;
+    await tester.runAsync(() async {
+      spell = QuillSpellCheckController(
         controller: controller,
-        supportedLanguages: const ['en'],
-      ),
-    ))!;
+        prefs: () => const SpellCheckLanguagePrefs(override: 'en'),
+        debounce: const Duration(milliseconds: 10),
+      );
+      // The first check asks for en.dic, which waits for the gate.
+      for (var i = 0; i < 100 && !spellCheckDictionaries.isLoadingLanguage('en'); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
     addTearDown(spell.dispose);
 
     await tester.pumpWidget(
@@ -47,14 +54,14 @@ void main() {
         ),
       ),
     );
+    expect(spellCheckDictionaries.isLoadingLanguage('en'), isTrue);
     expect(_underlinedSpans(tester), isEmpty);
 
-    gate.complete();
     await tester.runAsync(() async {
-      while (!spellCheckDictionaries.containsLanguage('en')) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+      gate.complete();
+      for (var i = 0; i < 200 && spell.errors.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      await Future<void>.delayed(const Duration(milliseconds: 700));
     });
     await tester.pump();
 

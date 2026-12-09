@@ -42,10 +42,10 @@ class SpellCheckLanguagePrefs {
 /// Checks a Quill document paragraph by paragraph. Each paragraph's language comes from, in order:
 /// the manual override; a confident local detection; else (short or unclear text) the preferred
 /// writing language, the language last confidently detected in this editor, the UI language.
-/// A fallback only underlines when its dictionary knows at least half of the paragraph's words,
-/// except a chosen writing language on a paragraph of up to [shortWords] words; so text in an
-/// unsupported language is never checked as English. Only the dictionaries those paragraphs need
-/// are loaded, on demand.
+/// A fallback only underlines when its dictionary knows at least [minFallbackCoverage] of the
+/// paragraph's words, except the writing language or the editor's last language on a paragraph of
+/// up to [shortWords] words; so text in an unsupported language is never checked as English. Only
+/// the dictionaries those paragraphs need are loaded, on demand.
 class QuillSpellCheckController extends ChangeNotifier {
   QuillSpellCheckController({
     required QuillController controller,
@@ -90,7 +90,9 @@ class QuillSpellCheckController extends ChangeNotifier {
     r"[a-zA-Z\u00C0-\u024F\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\uAC00-\uD7AF']+",
   );
   static const _alphabet = 'abcdefghijklmnopqrstuvwxyz';
-  static const minFallbackCoverage = 0.5;
+  /// Word lists hold many foreign words (French "le", "avant" are in en.dic), so a guessed
+  /// language must know most of the words before it underlines the rest.
+  static const minFallbackCoverage = 0.8;
   static const shortWords = 3;
 
   /// Checks again now-ish, e.g. after the language setting changed.
@@ -180,12 +182,11 @@ class QuillSpellCheckController extends ChangeNotifier {
       _lastConfident = guess.language;
       return _ParagraphPlan(start, words, guess.language, gated: false);
     }
-    if (supported(p.preferred)) {
-      return _ParagraphPlan(start, words, p.preferred, gated: words.length > shortWords);
+    final short = words.length <= shortWords;
+    for (final l in [p.preferred, _lastConfident]) {
+      if (supported(l)) return _ParagraphPlan(start, words, l, gated: !short);
     }
-    for (final l in [_lastConfident, p.uiLanguage]) {
-      if (supported(l)) return _ParagraphPlan(start, words, l, gated: true);
-    }
+    if (supported(p.uiLanguage)) return _ParagraphPlan(start, words, p.uiLanguage, gated: true);
     return _ParagraphPlan(start, words, null, gated: true);
   }
 

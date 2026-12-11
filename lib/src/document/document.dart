@@ -126,6 +126,17 @@ class Document {
 
     var delta = Delta();
 
+    final lastLineBreak = length - 1;
+    if (lastLineBreak >= 0) {
+      if (index > lastLineBreak) {
+        index = lastLineBreak;
+        len = 0;
+      } else if (index + len > lastLineBreak &&
+          (data is! Delta || !_endsWithLineBreak(data))) {
+        len = lastLineBreak - index;
+      }
+    }
+
     if (data is Delta) {
       // move to insertion point and add the inserted content
       if (index > 0) {
@@ -146,6 +157,9 @@ class Document {
     } else {
       final dataIsNotEmpty = (data is String) ? data.isNotEmpty : true;
 
+      if (!dataIsNotEmpty && len == 0) {
+        return delta;
+      }
       assert(dataIsNotEmpty || len > 0);
 
       // We have to insert before applying delete rules
@@ -494,6 +508,14 @@ class Document {
   bool get hasUndo => history.hasUndo;
 
   bool get hasRedo => history.hasRedo;
+
+  static bool _endsWithLineBreak(Delta data) {
+    if (data.isEmpty) {
+      return false;
+    }
+    final last = data.last;
+    return last.isInsert && last.data is String && (last.data as String).endsWith('\n');
+  }
 
   static Delta _transform(Delta delta) {
     final res = Delta();

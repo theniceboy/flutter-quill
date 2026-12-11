@@ -137,9 +137,9 @@ void main() {
       final n = c.document.length;
       c.replaceText(n - 1, 1, 'x', TextSelection.collapsed(offset: n));
       expect(c.document.toPlainText(), 'plain\n${_body}x\n');
-      final ops = c.document.toDelta().toJson();
-      expect(ops.last['attributes'], {'header': 1}, reason: 'block attribute stays on the final LF');
-      expect(ops.last['insert'], '\n');
+      final last = c.document.toDelta().last;
+      expect(last.attributes, {'header': 1}, reason: 'block attribute stays on the final LF');
+      expect(last.data, '\n');
       _expectConsistent(c);
     });
 
@@ -152,7 +152,7 @@ void main() {
       final n = c.document.length;
       c.replaceText(n - 1, 1, 'z', TextSelection.collapsed(offset: n));
       expect(c.document.toPlainText(), 'item one\nitem twoz\n');
-      expect(c.document.toDelta().toJson().last['attributes'], {'list': 'checked'});
+      expect(c.document.toDelta().last.attributes, {'list': 'checked'});
       _expectConsistent(c);
     });
 
@@ -168,6 +168,28 @@ void main() {
       c.replaceText(20, 3, Delta()..insert('PQ'), const TextSelection.collapsed(offset: 22));
       expect(c.document.toPlainText(), 'abcdefghijklmnopqrstPQ\n');
       _expectConsistent(c);
+    });
+
+    test('a range overshooting the end is clamped: string, delta with and without a final line break', () {
+      final str = _plain();
+      str.replaceText(20, 20, 'x', const TextSelection.collapsed(offset: 21));
+      expect(str.document.toPlainText(), 'abcdefghijklmnopqrstx\n');
+      _expectConsistent(str);
+
+      final withLf = _plain();
+      withLf.replaceText(20, 20, Delta()..insert('PQ\n'), const TextSelection.collapsed(offset: 22));
+      expect(withLf.document.toPlainText(), 'abcdefghijklmnopqrstPQ\n');
+      _expectConsistent(withLf);
+
+      final noLf = _plain();
+      noLf.replaceText(20, 20, Delta()..insert('PQ'), const TextSelection.collapsed(offset: 22));
+      expect(noLf.document.toPlainText(), 'abcdefghijklmnopqrstPQ\n');
+      _expectConsistent(noLf);
+
+      final far = _plain();
+      far.replaceText(40, 5, Delta()..insert('PQ\n'), const TextSelection.collapsed(offset: 23));
+      expect(far.document.toPlainText(), '${_body}PQ\n\n');
+      _expectConsistent(far);
     });
 
     test('Document.replace returns a delta that reproduces the document from the original', () {

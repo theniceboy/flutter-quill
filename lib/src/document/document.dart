@@ -131,8 +131,11 @@ class Document {
       if (index > lastLineBreak) {
         index = lastLineBreak;
         len = 0;
-      } else if (index + len > lastLineBreak &&
-          (data is! Delta || !_endsWithLineBreak(data))) {
+      } else if (data is Delta && _endsWithLineBreak(data)) {
+        if (index + len > length) {
+          len = length - index;
+        }
+      } else if (index + len > lastLineBreak) {
         len = lastLineBreak - index;
       }
     }
